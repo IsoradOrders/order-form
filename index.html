@@ -26,7 +26,10 @@
         .form-row input, .form-row select, .form-row textarea { padding: 10px; font-size: 16px; border: 2px solid #ddd; border-radius: 5px; background-color: #FFFFD0; width: 350px; -webkit-appearance: none; appearance: none; }
         .form-row select { background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e"); background-repeat: no-repeat; background-position: left 10px center; background-size: 16px; padding-left: 35px; }
         .form-row textarea { width: 350px; height: 50px; resize: vertical; }
-        .form-row input[type="number"], .form-row input[type="time"] { width: 150px; }
+        .form-row input[type="number"] { width: 150px; }
+        .time-select-container { display: flex; align-items: center; gap: 5px; }
+        .time-select-container select { width: 80px; text-align: center; }
+        .time-separator { font-weight: bold; font-size: 20px; }
         .buttons { display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap; }
         button { padding: 14px 30px; font-size: 16px; font-weight: bold; border: none; border-radius: 5px; cursor: pointer; }
         .btn-add { background-color: #70AD47; color: white; }
@@ -149,7 +152,44 @@
                 </div>
                 <div class="form-row">
                     <label>שעת כיול המנה הראשונה:</label>
-                    <input type="time" id="startTime" placeholder="">
+                    <div class="time-select-container">
+                        <select id="startHour">
+                            <option value="">--</option>
+                            <option value="06">06</option>
+                            <option value="07">07</option>
+                            <option value="08">08</option>
+                            <option value="09">09</option>
+                            <option value="10">10</option>
+                            <option value="11">11</option>
+                            <option value="12">12</option>
+                            <option value="13">13</option>
+                            <option value="14">14</option>
+                            <option value="15">15</option>
+                            <option value="16">16</option>
+                            <option value="17">17</option>
+                            <option value="18">18</option>
+                            <option value="19">19</option>
+                            <option value="20">20</option>
+                            <option value="21">21</option>
+                            <option value="22">22</option>
+                        </select>
+                        <span class="time-separator">:</span>
+                        <select id="startMinute">
+                            <option value="">--</option>
+                            <option value="00">00</option>
+                            <option value="05">05</option>
+                            <option value="10">10</option>
+                            <option value="15">15</option>
+                            <option value="20">20</option>
+                            <option value="25">25</option>
+                            <option value="30">30</option>
+                            <option value="35">35</option>
+                            <option value="40">40</option>
+                            <option value="45">45</option>
+                            <option value="50">50</option>
+                            <option value="55">55</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="form-row">
                     <label>מספר מנות:</label>
@@ -206,7 +246,42 @@
             <input type="hidden" id="editIndex">
             <div class="form-row">
                 <label>שעת כיול:</label>
-                <input type="time" id="editTime">
+                <div class="time-select-container">
+                    <select id="editHour">
+                        <option value="06">06</option>
+                        <option value="07">07</option>
+                        <option value="08">08</option>
+                        <option value="09">09</option>
+                        <option value="10">10</option>
+                        <option value="11">11</option>
+                        <option value="12">12</option>
+                        <option value="13">13</option>
+                        <option value="14">14</option>
+                        <option value="15">15</option>
+                        <option value="16">16</option>
+                        <option value="17">17</option>
+                        <option value="18">18</option>
+                        <option value="19">19</option>
+                        <option value="20">20</option>
+                        <option value="21">21</option>
+                        <option value="22">22</option>
+                    </select>
+                    <span class="time-separator">:</span>
+                    <select id="editMinute">
+                        <option value="00">00</option>
+                        <option value="05">05</option>
+                        <option value="10">10</option>
+                        <option value="15">15</option>
+                        <option value="20">20</option>
+                        <option value="25">25</option>
+                        <option value="30">30</option>
+                        <option value="35">35</option>
+                        <option value="40">40</option>
+                        <option value="45">45</option>
+                        <option value="50">50</option>
+                        <option value="55">55</option>
+                    </select>
+                </div>
             </div>
             <div class="form-row">
                 <label>אקטיביות:</label>
@@ -338,7 +413,12 @@
             var dose = orderData[product][index];
             document.getElementById('editProduct').value = product;
             document.getElementById('editIndex').value = index;
-            document.getElementById('editTime').value = dose.time;
+
+            // Parse time and set dropdowns
+            var timeParts = dose.time.split(':');
+            document.getElementById('editHour').value = timeParts[0];
+            document.getElementById('editMinute').value = timeParts[1];
+
             document.getElementById('editActivity').value = dose.activity;
             document.getElementById('editQty').value = dose.qty;
             document.getElementById('editNotes').value = dose.notes || '';
@@ -352,15 +432,18 @@
         function saveEdit() {
             var product = document.getElementById('editProduct').value;
             var index = parseInt(document.getElementById('editIndex').value, 10);
-            var newTime = document.getElementById('editTime').value;
+            var editHour = document.getElementById('editHour').value;
+            var editMinute = document.getElementById('editMinute').value;
             var newActivity = parseFloat(document.getElementById('editActivity').value);
             var newQty = parseInt(document.getElementById('editQty').value, 10);
             var newNotes = document.getElementById('editNotes').value;
 
-            if (!newTime || !newActivity || !newQty) {
+            if (!editHour || !editMinute || !newActivity || !newQty) {
                 alert('נא למלא את כל השדות');
                 return;
             }
+
+            var newTime = editHour + ':' + editMinute;
 
             saveHistory();
 
@@ -391,7 +474,8 @@
         function addToOrder() {
             var inst = document.getElementById('institution').value;
             var prod = document.getElementById('product').value;
-            var startTime = document.getElementById('startTime').value;
+            var startHour = document.getElementById('startHour').value;
+            var startMinute = document.getElementById('startMinute').value;
             var numDoses = document.getElementById('numDoses').value;
             var activity = document.getElementById('activity').value;
             var interval = document.getElementById('interval').value;
@@ -414,8 +498,8 @@
                 alert('נא לבחור תכשיר');
                 return;
             }
-            if (!startTime) {
-                alert('נא להזין שעת כיול');
+            if (!startHour || !startMinute) {
+                alert('נא לבחור שעת כיול');
                 return;
             }
             if (!numDoses || numDoses < 1) {
@@ -453,9 +537,8 @@
             document.getElementById('displayOrderer').innerHTML = nm || '---';
             document.getElementById('displayOrderType').innerHTML = orderType;
 
-            var timeParts = startTime.split(':');
-            var hours = parseInt(timeParts[0], 10) || 8;
-            var minutes = parseInt(timeParts[1], 10) || 0;
+            var hours = parseInt(startHour, 10);
+            var minutes = parseInt(startMinute, 10);
             var currentMinutes = hours * 60 + minutes;
 
             if (!orderData[prod]) {
@@ -492,7 +575,8 @@
             renderOrder();
             document.getElementById('product').value = '';
             document.getElementById('notes').value = '';
-            document.getElementById('startTime').value = '';
+            document.getElementById('startHour').value = '';
+            document.getElementById('startMinute').value = '';
             document.getElementById('numDoses').value = '';
             document.getElementById('activity').value = '';
             document.getElementById('interval').value = '';
