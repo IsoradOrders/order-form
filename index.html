@@ -368,7 +368,8 @@
                 }
             }
 
-            if (stressCount > 0 && restCount > 0 && stressCount !== restCount) {
+            // If either Stress or Rest exists, both must exist and be equal
+            if ((stressCount > 0 || restCount > 0) && stressCount !== restCount) {
                 return {
                     valid: false,
                     stressCount: stressCount,
