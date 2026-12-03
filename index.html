@@ -53,6 +53,21 @@
         .total-row td { border-top: 2px solid #1F4E79; }
         .empty-message { text-align: center; color: #888; padding: 40px; font-size: 18px; }
         .warning-message { background-color: #FFF3CD; border: 2px solid #FF9800; color: #856404; padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: center; font-weight: bold; }
+        .btn-edit { background-color: #17a2b8; color: white; padding: 5px 10px; font-size: 12px; border: none; border-radius: 3px; cursor: pointer; margin: 0 2px; }
+        .btn-delete { background-color: #dc3545; color: white; padding: 5px 10px; font-size: 12px; border: none; border-radius: 3px; cursor: pointer; margin: 0 2px; }
+        .btn-edit:hover { background-color: #138496; }
+        .btn-delete:hover { background-color: #c82333; }
+        .edit-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .edit-modal.show { display: flex; }
+        .edit-modal-content { background-color: white; padding: 25px; border-radius: 10px; width: 90%; max-width: 400px; }
+        .edit-modal-title { font-size: 18px; font-weight: bold; color: #1F4E79; margin-bottom: 20px; text-align: center; }
+        .edit-modal .form-row { margin-bottom: 15px; }
+        .edit-modal .form-row label { min-width: 100px; }
+        .edit-modal .form-row input, .edit-modal .form-row textarea { width: 200px; }
+        .edit-modal-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+        .edit-modal-buttons button { padding: 10px 25px; }
+        .btn-save { background-color: #28a745; color: white; }
+        .btn-cancel { background-color: #6c757d; color: white; }
         @media (max-width: 600px) {
             .logo-main { font-size: 36px; letter-spacing: 4px; }
             .header { flex-direction: column; text-align: center; }
@@ -63,7 +78,7 @@
             button { width: 100%; }
         }
         @media print {
-            .dashboard, .buttons, .logo-banner, .header { display: none !important; }
+            .dashboard, .buttons, .logo-banner, .header, .btn-edit, .btn-delete, .actions-cell { display: none !important; }
             #orderContainer { box-shadow: none; padding: 0; }
         }
     </style>
@@ -183,6 +198,35 @@
         </div>
     </div>
 
+    <!-- Edit Modal -->
+    <div id="editModal" class="edit-modal">
+        <div class="edit-modal-content">
+            <div class="edit-modal-title">עריכת שורה</div>
+            <input type="hidden" id="editProduct">
+            <input type="hidden" id="editIndex">
+            <div class="form-row">
+                <label>שעת כיול:</label>
+                <input type="time" id="editTime">
+            </div>
+            <div class="form-row">
+                <label>אקטיביות:</label>
+                <input type="number" id="editActivity" min="0.1" max="100" step="0.1">
+            </div>
+            <div class="form-row">
+                <label>כמות:</label>
+                <input type="number" id="editQty" min="1" max="50">
+            </div>
+            <div class="form-row">
+                <label>הערה:</label>
+                <textarea id="editNotes" style="height: 60px;"></textarea>
+            </div>
+            <div class="edit-modal-buttons">
+                <button type="button" class="btn-save" id="btnSaveEdit">💾 שמור</button>
+                <button type="button" class="btn-cancel" id="btnCancelEdit">ביטול</button>
+            </div>
+        </div>
+    </div>
+
     <script>
     (function() {
         var orderData = {};
@@ -253,7 +297,7 @@
             renderOrder();
         }
 
-        // Check Sestamibi balance - returns object with valid flag and counts
+        // Check Sestamibi balance
         function checkSestamibiBalance() {
             var stressCount = 0;
             var restCount = 0;
@@ -269,7 +313,6 @@
                 }
             }
 
-            // If both exist, they must be equal
             if (stressCount > 0 && restCount > 0 && stressCount !== restCount) {
                 return {
                     valid: false,
@@ -280,7 +323,6 @@
             return { valid: true, stressCount: stressCount, restCount: restCount };
         }
 
-        // Update activity step based on selected product
         function updateActivityStep() {
             var prod = document.getElementById('product').value;
             var activityInput = document.getElementById('activity');
@@ -290,6 +332,61 @@
                 activityInput.step = '1';
             }
         }
+
+        // Edit functions
+        function openEditModal(product, index) {
+            var dose = orderData[product][index];
+            document.getElementById('editProduct').value = product;
+            document.getElementById('editIndex').value = index;
+            document.getElementById('editTime').value = dose.time;
+            document.getElementById('editActivity').value = dose.activity;
+            document.getElementById('editQty').value = dose.qty;
+            document.getElementById('editNotes').value = dose.notes || '';
+            document.getElementById('editModal').classList.add('show');
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.remove('show');
+        }
+
+        function saveEdit() {
+            var product = document.getElementById('editProduct').value;
+            var index = parseInt(document.getElementById('editIndex').value, 10);
+            var newTime = document.getElementById('editTime').value;
+            var newActivity = parseFloat(document.getElementById('editActivity').value);
+            var newQty = parseInt(document.getElementById('editQty').value, 10);
+            var newNotes = document.getElementById('editNotes').value;
+
+            if (!newTime || !newActivity || !newQty) {
+                alert('נא למלא את כל השדות');
+                return;
+            }
+
+            saveHistory();
+
+            orderData[product][index].time = newTime;
+            orderData[product][index].activity = newActivity;
+            orderData[product][index].qty = newQty;
+            orderData[product][index].notes = newNotes;
+
+            closeEditModal();
+            renderOrder();
+        }
+
+        function deleteRow(product, index) {
+            if (confirm('האם למחוק שורה זו?')) {
+                saveHistory();
+                orderData[product].splice(index, 1);
+                if (orderData[product].length === 0) {
+                    delete orderData[product];
+                }
+                renderOrder();
+            }
+        }
+
+        // Make functions global for onclick handlers
+        window.openEditModal = openEditModal;
+        window.deleteRow = deleteRow;
 
         function addToOrder() {
             var inst = document.getElementById('institution').value;
@@ -333,7 +430,6 @@
             var num = parseInt(numDoses, 10);
             var intv = parseInt(interval, 10) || 0;
 
-            // Check interval only if more than 1 dose
             if (num > 1 && interval === '') {
                 alert('נא להזין מרווח זמן');
                 return;
@@ -345,11 +441,8 @@
             var notes = document.getElementById('notes').value;
             var act = parseFloat(activity);
 
-            // NO Sestamibi check here - moved to export/print only
-
             saveHistory();
 
-            // Lock order details after first item
             document.getElementById('orderType').disabled = true;
             document.getElementById('institution').disabled = true;
             document.getElementById('orderDate').disabled = true;
@@ -369,7 +462,6 @@
                 orderData[prod] = [];
             }
 
-            // If interval is 0, add all doses as one row with qty = num
             if (intv === 0) {
                 var h = Math.floor(currentMinutes / 60) % 24;
                 var m = currentMinutes % 60;
@@ -382,7 +474,6 @@
                     notes: notes || ''
                 });
             } else {
-                // Add each dose separately
                 for (var i = 0; i < num; i++) {
                     var h = Math.floor(currentMinutes / 60) % 24;
                     var m = currentMinutes % 60;
@@ -418,7 +509,6 @@
 
             var html = '';
 
-            // Check Sestamibi balance and show warning if needed
             var sestamibiCheck = checkSestamibiBalance();
             if (!sestamibiCheck.valid) {
                 html += '<div class="warning-message">';
@@ -439,10 +529,11 @@
                 html += '<div class="product-section">';
                 html += '<div class="product-header">' + product + '</div>';
                 html += '<table><thead><tr>';
-                html += '<th style="width:15%">שעת כיול</th>';
-                html += '<th style="width:15%">אקטיביות (mCi)</th>';
-                html += '<th style="width:10%">כמות</th>';
-                html += '<th style="width:60%">הערות</th>';
+                html += '<th style="width:12%">שעת כיול</th>';
+                html += '<th style="width:12%">אקטיביות (mCi)</th>';
+                html += '<th style="width:8%">כמות</th>';
+                html += '<th style="width:48%">הערות</th>';
+                html += '<th style="width:20%" class="actions-cell">פעולות</th>';
                 html += '</tr></thead><tbody>';
 
                 for (var d = 0; d < doses.length; d++) {
@@ -452,13 +543,17 @@
                     html += '<td>' + dose.activity + '</td>';
                     html += '<td>' + dose.qty + '</td>';
                     html += '<td class="notes-cell">' + dose.notes + '</td>';
+                    html += '<td class="actions-cell">';
+                    html += '<button class="btn-edit" onclick="openEditModal(\'' + product + '\', ' + d + ')">✏️ ערוך</button>';
+                    html += '<button class="btn-delete" onclick="deleteRow(\'' + product + '\', ' + d + ')">🗑️ מחק</button>';
+                    html += '</td>';
                     html += '</tr>';
                 }
 
                 html += '<tr class="total-row">';
                 html += '<td colspan="2" style="text-align: right; font-weight: bold;">סה״כ מנות:</td>';
                 html += '<td style="font-weight: bold;">' + totalQty + '</td>';
-                html += '<td></td>';
+                html += '<td colspan="2"></td>';
                 html += '</tr>';
                 html += '</tbody></table></div>';
             }
@@ -490,7 +585,6 @@
                 return;
             }
 
-            // Check Sestamibi balance before printing
             var sestamibiCheck = checkSestamibiBalance();
             if (!sestamibiCheck.valid) {
                 alert('שגיאה: כמות Sestamibi Stress (' + sestamibiCheck.stressCount + ') לא תואמת לכמות Sestamibi Rest (' + sestamibiCheck.restCount + ').\n\nהכמויות חייבות להיות שוות.\nאם הכמויות לא שוות, יש להשתמש ב-Sestamibi Parathyroid.\n\nיש לתקן את ההזמנה לפני הדפסה.');
@@ -508,7 +602,6 @@
                 return;
             }
 
-            // Check Sestamibi balance before export
             var sestamibiCheck = checkSestamibiBalance();
             if (!sestamibiCheck.valid) {
                 alert('שגיאה: כמות Sestamibi Stress (' + sestamibiCheck.stressCount + ') לא תואמת לכמות Sestamibi Rest (' + sestamibiCheck.restCount + ').\n\nהכמויות חייבות להיות שוות.\nאם הכמויות לא שוות, יש להשתמש ב-Sestamibi Parathyroid.\n\nיש לתקן את ההזמנה לפני ייצוא.');
@@ -525,7 +618,6 @@
             var wb = new ExcelJS.Workbook();
             var ws = wb.addWorksheet('הזמנה', { views: [{ rightToLeft: true }] });
 
-            // Set print settings
             ws.pageSetup = {
                 fitToPage: true,
                 fitToWidth: 1,
@@ -554,12 +646,11 @@
             subtitle.value = orderType + ' - בית מרקחת גרעיני';
             subtitle.font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
 
-            // Set color based on order type
-            var subtitleColor = 'FF2E75B6'; // Default blue for הזמנה מקורית
+            var subtitleColor = 'FF2E75B6';
             if (orderType === 'תוספת להזמנה') {
-                subtitleColor = 'FF28A745'; // Green
+                subtitleColor = 'FF28A745';
             } else if (orderType === 'ביטול מנות') {
-                subtitleColor = 'FFDC3545'; // Red
+                subtitleColor = 'FFDC3545';
             }
             subtitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: subtitleColor } };
             subtitle.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -680,6 +771,13 @@
         document.getElementById('btnPrint').onclick = printOrder;
         document.getElementById('btnExport').onclick = exportToExcel;
         document.getElementById('product').onchange = updateActivityStep;
+        document.getElementById('btnSaveEdit').onclick = saveEdit;
+        document.getElementById('btnCancelEdit').onclick = closeEditModal;
+
+        // Close modal when clicking outside
+        document.getElementById('editModal').onclick = function(e) {
+            if (e.target === this) closeEditModal();
+        };
     })();
     </script>
 </body>
