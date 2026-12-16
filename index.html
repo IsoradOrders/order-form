@@ -83,6 +83,9 @@
             #orderContainer { box-shadow: none; padding: 0; }
         }
     </style>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 </head>
 <body>
     <div class="container">
@@ -899,5 +902,42 @@
         };
     })();
     </script>
+<!-- ===== בדיקת גרסה אוטומטית - לא צריך לשנות כלום בעדכונים ===== -->
+<div id="updateBanner" style="display:none;position:fixed;bottom:0;left:0;right:0;background:#1F4E79;color:#fff;text-align:center;padding:14px;font-size:16px;z-index:9999;box-shadow:0 -2px 8px rgba(0,0,0,.3)">
+    קיימת גרסה חדשה של המערכת &nbsp;
+    <button onclick="location.replace(location.pathname + '?v=' + Date.now())" style="background:#8BC34A;color:#fff;border:none;padding:8px 18px;border-radius:5px;font-size:15px;cursor:pointer">רענן עכשיו</button>
+</div>
+<script>
+(function () {
+    // התאריך שבו הקובץ שמוצג כרגע עודכן בשרת
+    var currentTime = Date.parse(document.lastModified);
+    var firstCheck = true;
+    function checkVersion() {
+        fetch(location.pathname + '?check=' + Date.now(), { method: 'HEAD', cache: 'no-store' })
+            .then(function (r) {
+                var lm = r.headers.get('Last-Modified');
+                if (!r.ok || !lm || isNaN(currentTime)) return;
+                var serverTime = Date.parse(lm);
+                if (isNaN(serverTime) || serverTime - currentTime <= 1000) return;
+                var key = 'reloadedFor_' + serverTime;
+                var alreadyTried = false;
+                try { alreadyTried = sessionStorage.getItem(key); } catch (e) {}
+                if (firstCheck && !alreadyTried) {
+                    try { sessionStorage.setItem(key, '1'); } catch (e) {}
+                    location.replace(location.pathname + '?v=' + serverTime);
+                } else {
+                    document.getElementById('updateBanner').style.display = 'block';
+                }
+            })
+            .catch(function () {})
+            .then(function () { firstCheck = false; });
+    }
+    checkVersion();
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') checkVersion();
+    });
+    setInterval(checkVersion, 15 * 60 * 1000);
+})();
+</script>
 </body>
 </html>
