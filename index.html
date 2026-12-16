@@ -26,7 +26,8 @@
         .form-row input, .form-row select, .form-row textarea { padding: 10px; font-size: 16px; border: 2px solid #ddd; border-radius: 5px; background-color: #FFFFD0; width: 350px; -webkit-appearance: none; appearance: none; }
         .form-row select { background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e"); background-repeat: no-repeat; background-position: left 10px center; background-size: 16px; padding-left: 35px; }
         .form-row textarea { width: 350px; height: 50px; resize: vertical; }
-        .form-row input[type="number"], .form-row input[type="time"] { width: 150px; }
+        .form-row input[type="number"], .form-row input.time-input { width: 150px; }
+        .format-hint { font-size: 13px; color: #555; }
         .buttons { display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap; }
         button { padding: 14px 30px; font-size: 16px; font-weight: bold; border: none; border-radius: 5px; cursor: pointer; }
         .btn-add { background-color: #70AD47; color: white; }
@@ -73,7 +74,7 @@
             .header { flex-direction: column; text-align: center; }
             .form-row { flex-direction: column; align-items: flex-start; }
             .form-row label { min-width: auto; }
-            .form-row input, .form-row select, .form-row textarea { width: 100%; }
+            .form-row input, .form-row select, .form-row textarea, .form-row input.time-input { width: 100%; }
             .buttons { flex-direction: column; }
             button { width: 100%; }
         }
@@ -148,8 +149,9 @@
                     </select>
                 </div>
                 <div class="form-row">
-                    <label>שעת כיול המנה הראשונה:</label>
-                    <input type="time" id="startTime">
+                    <label for="startTime">שעת כיול המנה הראשונה:</label>
+                    <input type="text" id="startTime" class="time-input" placeholder="08:30" inputmode="numeric" autocomplete="off">
+                    <span class="format-hint">פורמט: HH:MM (לדוגמה: 08:30 או 14:15)</span>
                 </div>
                 <div class="form-row">
                     <label>מספר מנות:</label>
@@ -205,8 +207,8 @@
             <input type="hidden" id="editProduct">
             <input type="hidden" id="editIndex">
             <div class="form-row">
-                <label>שעת כיול:</label>
-                <input type="time" id="editTime">
+                <label for="editTime">שעת כיול:</label>
+                <input type="text" id="editTime" class="time-input" placeholder="08:30" inputmode="numeric" autocomplete="off">
             </div>
             <div class="form-row">
                 <label>אקטיביות:</label>
@@ -234,11 +236,11 @@
 
         function pad2(n) {
             n = parseInt(n, 10);
+            if (isNaN(n)) return '00';
             if (n < 10) return '0' + n;
             return '' + n;
         }
 
-        // Parse time from various formats: "8:30", "08:30", "8:30am", "8:30 AM", "8:30pm", "14:00"
         function parseTime(timeStr) {
             if (!timeStr) return null;
 
@@ -248,44 +250,52 @@
             var isPM = false;
             var isAM = false;
 
-            // Check for AM/PM
-            if (str.indexOf('pm') !== -1 || str.indexOf('p.m') !== -1 || str.indexOf('אחה"צ') !== -1 || str.indexOf('אחהצ') !== -1) {
+            if (/pm|p\.m\.?|אחהצ|אחר הצהריים/.test(str)) {
                 isPM = true;
-                str = str.replace(/pm|p\.m\.?|אחה"צ|אחהצ/gi, '').trim();
-            } else if (str.indexOf('am') !== -1 || str.indexOf('a.m') !== -1 || str.indexOf('בוקר') !== -1) {
+                str = str.replace(/pm|p\.m\.?|אחהצ|אחר הצהריים/g, '').trim();
+            } else if (/am|a\.m\.?|בוקר/.test(str)) {
                 isAM = true;
-                str = str.replace(/am|a\.m\.?|בוקר/gi, '').trim();
+                str = str.replace(/am|a\.m\.?|בוקר/g, '').trim();
             }
 
-            var hours = 0;
+            var hours = NaN;
             var minutes = 0;
 
-            // Try to parse HH:MM or H:MM
             if (str.indexOf(':') !== -1) {
-                var parts = str.split(':');
-                hours = parseInt(parts[0], 10);
-                minutes = parseInt(parts[1], 10) || 0;
+                var colonParts = str.split(':');
+                hours = parseInt(colonParts[0], 10);
+                var minRaw = (colonParts[1] || '').replace(/[^\d]/g, '');
+                if (minRaw.length === 0) return null;
+                minutes = parseInt(minRaw, 10);
             } else if (str.indexOf('.') !== -1) {
-                // Handle format like 8.30
-                var parts = str.split('.');
-                hours = parseInt(parts[0], 10);
-                minutes = parseInt(parts[1], 10) || 0;
+                var dotParts = str.split('.');
+                hours = parseInt(dotParts[0], 10);
+                var dotMinRaw = (dotParts[1] || '').replace(/[^\d]/g, '');
+                if (dotMinRaw.length === 0) return null;
+                minutes = parseInt(dotMinRaw, 10);
             } else {
-                // Just a number - treat as hours
-                hours = parseInt(str, 10);
-                minutes = 0;
+                var digitsOnly = str.replace(/[^\d]/g, '');
+                if (!digitsOnly) return null;
+                if (digitsOnly.length === 3) {
+                    hours = parseInt(digitsOnly.substring(0, 1), 10);
+                    minutes = parseInt(digitsOnly.substring(1, 3), 10);
+                } else if (digitsOnly.length === 4) {
+                    hours = parseInt(digitsOnly.substring(0, 2), 10);
+                    minutes = parseInt(digitsOnly.substring(2, 4), 10);
+                } else {
+                    hours = parseInt(digitsOnly, 10);
+                    minutes = 0;
+                }
             }
 
-            if (isNaN(hours)) return null;
+            if (isNaN(hours) || isNaN(minutes)) return null;
 
-            // Handle 12-hour format conversion
             if (isPM && hours < 12) {
                 hours += 12;
             } else if (isAM && hours === 12) {
                 hours = 0;
             }
 
-            // Validate
             if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
                 return null;
             }
@@ -352,7 +362,6 @@
             renderOrder();
         }
 
-        // Check Sestamibi balance
         function checkSestamibiBalance() {
             var stressCount = 0;
             var restCount = 0;
@@ -368,7 +377,6 @@
                 }
             }
 
-            // If either Stress or Rest exists, both must exist and be equal
             if ((stressCount > 0 || restCount > 0) && stressCount !== restCount) {
                 return {
                     valid: false,
@@ -389,7 +397,6 @@
             }
         }
 
-        // Edit functions
         function openEditModal(product, index) {
             var dose = orderData[product][index];
             document.getElementById('editProduct').value = product;
@@ -408,14 +415,15 @@
         function saveEdit() {
             var product = document.getElementById('editProduct').value;
             var index = parseInt(document.getElementById('editIndex').value, 10);
-            var timeInput = document.getElementById('editTime').value;
-            var newTime = parseTime(timeInput);
+            var timeEl = document.getElementById('editTime');
+            var newTime = parseTime(timeEl.value);
             var newActivity = parseFloat(document.getElementById('editActivity').value);
             var newQty = parseInt(document.getElementById('editQty').value, 10);
             var newNotes = document.getElementById('editNotes').value;
 
             if (!newTime) {
-                alert('נא להזין שעת כיול');
+                alert('נא להזין שעת כיול בפורמט HH:MM (לדוגמה: 08:30)');
+                timeEl.focus();
                 return;
             }
             if (!newActivity || !newQty) {
@@ -445,56 +453,66 @@
             }
         }
 
-        // Make functions global for onclick handlers
         window.openEditModal = openEditModal;
         window.deleteRow = deleteRow;
 
         function addToOrder() {
-            var inst = document.getElementById('institution').value;
-            var prod = document.getElementById('product').value;
-            var startTimeInput = document.getElementById('startTime').value;
-            var numDoses = document.getElementById('numDoses').value;
-            var activity = document.getElementById('activity').value;
-            var interval = document.getElementById('interval').value;
-            var ordererName = document.getElementById('ordererName').value;
-            var orderDate = document.getElementById('orderDate').value;
+            var instEl = document.getElementById('institution');
+            var orderDateEl = document.getElementById('orderDate');
+            var ordererEl = document.getElementById('ordererName');
+            var prodEl = document.getElementById('product');
+            var startTimeEl = document.getElementById('startTime');
+            var numDosesEl = document.getElementById('numDoses');
+            var activityEl = document.getElementById('activity');
+            var intervalEl = document.getElementById('interval');
+
+            var inst = instEl.value.trim();
+            var prod = prodEl.value;
+            var startTimeInput = startTimeEl.value.trim();
+            var numDoses = numDosesEl.value;
+            var activity = activityEl.value;
+            var interval = intervalEl.value;
+            var ordererName = ordererEl.value.trim();
+            var orderDate = orderDateEl.value;
 
             if (!inst) {
                 alert('נא להזין שם מכון');
-                document.getElementById('institution').focus();
+                instEl.focus();
                 return;
             }
             if (!orderDate) {
                 alert('נא להזין תאריך הזמנה');
-                document.getElementById('orderDate').focus();
+                orderDateEl.focus();
                 return;
             }
             if (!ordererName) {
                 alert('נא להזין שם מבצע ההזמנה');
-                document.getElementById('ordererName').focus();
+                ordererEl.focus();
                 return;
             }
             if (!prod) {
                 alert('נא לבחור תכשיר');
-                document.getElementById('product').focus();
+                prodEl.focus();
                 return;
             }
 
             var parsedTime = parseTime(startTimeInput);
             if (!parsedTime) {
-                alert('נא להזין שעת כיול');
-                document.getElementById('startTime').focus();
+                alert('נא להזין שעת כיול תקינה בפורמט HH:MM (לדוגמה: 08:30)');
+                startTimeEl.focus();
                 return;
             }
 
-            if (!numDoses || numDoses < 1) {
+            startTimeEl.value = parsedTime;
+
+            if (!numDoses || parseInt(numDoses, 10) < 1) {
                 alert('נא להזין מספר מנות');
-                document.getElementById('numDoses').focus();
+                numDosesEl.focus();
                 return;
             }
-            if (!activity || activity <= 0) {
+            if (!activity || parseFloat(activity) <= 0) {
                 alert('נא להזין אקטיביות');
-                document.getElementById('activity').focus();
+                activityEl.focus();
                 return;
             }
 
@@ -503,12 +521,10 @@
 
             if (num > 1 && interval === '') {
                 alert('נא להזין מרווח זמן');
-                document.getElementById('interval').focus();
+                intervalEl.focus();
                 return;
             }
 
-            var dt = orderDate;
-            var nm = ordererName;
             var orderType = document.getElementById('orderType').value;
             var notes = document.getElementById('notes').value;
             var act = parseFloat(activity);
@@ -516,16 +532,15 @@
             saveHistory();
 
             document.getElementById('orderType').disabled = true;
-            document.getElementById('institution').disabled = true;
-            document.getElementById('orderDate').disabled = true;
-            document.getElementById('ordererName').disabled = true;
+            instEl.disabled = true;
+            orderDateEl.disabled = true;
+            ordererEl.disabled = true;
 
-            document.getElementById('displayInstitution').innerHTML = inst;
-            document.getElementById('displayDate').innerHTML = formatDate(dt);
-            document.getElementById('displayOrderer').innerHTML = nm || '---';
-            document.getElementById('displayOrderType').innerHTML = orderType;
+            document.getElementById('displayInstitution').textContent = inst;
+            document.getElementById('displayDate').textContent = formatDate(orderDate);
+            document.getElementById('displayOrderer').textContent = ordererName || '---';
+            document.getElementById('displayOrderType').textContent = orderType;
 
-            // Parse the time to get hours and minutes
             var timeParts = parsedTime.split(':');
             var hours = parseInt(timeParts[0], 10);
             var minutes = parseInt(timeParts[1], 10);
@@ -538,22 +553,18 @@
             if (intv === 0) {
                 var h = Math.floor(currentMinutes / 60) % 24;
                 var m = currentMinutes % 60;
-                var timeStr = pad2(h) + ':' + pad2(m);
-
                 orderData[prod].push({
-                    time: timeStr,
+                    time: pad2(h) + ':' + pad2(m),
                     activity: act,
                     qty: num,
                     notes: notes || ''
                 });
             } else {
                 for (var i = 0; i < num; i++) {
-                    var h = Math.floor(currentMinutes / 60) % 24;
-                    var m = currentMinutes % 60;
-                    var timeStr = pad2(h) + ':' + pad2(m);
-
+                    var hStep = Math.floor(currentMinutes / 60) % 24;
+                    var mStep = currentMinutes % 60;
                     orderData[prod].push({
-                        time: timeStr,
+                        time: pad2(hStep) + ':' + pad2(mStep),
                         activity: act,
                         qty: 1,
                         notes: notes || ''
@@ -563,13 +574,13 @@
             }
 
             renderOrder();
-            document.getElementById('product').value = '';
+            prodEl.value = '';
             document.getElementById('notes').value = '';
-            document.getElementById('startTime').value = '';
-            document.getElementById('numDoses').value = '';
-            document.getElementById('activity').value = '';
-            document.getElementById('interval').value = '';
-            document.getElementById('product').focus();
+            startTimeEl.value = '';
+            numDosesEl.value = '';
+            activityEl.value = '';
+            intervalEl.value = '';
+            prodEl.focus();
         }
 
         function renderOrder() {
@@ -643,11 +654,11 @@
                 document.getElementById('institution').disabled = false;
                 document.getElementById('orderDate').disabled = false;
                 document.getElementById('ordererName').disabled = false;
-                document.getElementById('displayInstitution').innerHTML = '---';
-                document.getElementById('displayDate').innerHTML = '---';
-                document.getElementById('displayOrderer').innerHTML = '---';
-                document.getElementById('displayOrderType').innerHTML = '---';
-                document.getElementById('displayTimestamp').innerHTML = '---';
+                document.getElementById('displayInstitution').textContent = '---';
+                document.getElementById('displayDate').textContent = '---';
+                document.getElementById('displayOrderer').textContent = '---';
+                document.getElementById('displayOrderType').textContent = '---';
+                document.getElementById('displayTimestamp').textContent = '---';
                 renderOrder();
             }
         }
@@ -665,7 +676,7 @@
                 return;
             }
 
-            document.getElementById('displayTimestamp').innerHTML = getCurrentTime();
+            document.getElementById('displayTimestamp').textContent = getCurrentTime();
             setTimeout(function() { window.print(); }, 100);
         }
 
@@ -682,12 +693,12 @@
                 return;
             }
 
-            var inst = document.getElementById('displayInstitution').innerHTML;
-            var dt = document.getElementById('displayDate').innerHTML;
-            var ord = document.getElementById('displayOrderer').innerHTML;
-            var orderType = document.getElementById('displayOrderType').innerHTML;
+            var inst = document.getElementById('displayInstitution').textContent;
+            var dt = document.getElementById('displayDate').textContent;
+            var ord = document.getElementById('displayOrderer').textContent;
+            var orderType = document.getElementById('displayOrderType').textContent;
             var ts = getCurrentTime();
-            document.getElementById('displayTimestamp').innerHTML = ts;
+            document.getElementById('displayTimestamp').textContent = ts;
 
             var wb = new ExcelJS.Workbook();
             var ws = wb.addWorksheet('הזמנה', { views: [{ rightToLeft: true }] });
@@ -835,7 +846,6 @@
             });
         }
 
-        // Enter key navigation - move to next field
         function setupEnterNavigation() {
             var fields = [
                 'institution',
@@ -857,11 +867,9 @@
                         field.addEventListener('keydown', function(e) {
                             if (e.key === 'Enter') {
                                 e.preventDefault();
-                                // If it's the last field or notes, trigger add button
                                 if (index === fields.length - 1) {
                                     document.getElementById('btnAdd').click();
                                 } else {
-                                    // Move to next field
                                     var nextField = document.getElementById(fields[index + 1]);
                                     if (nextField) {
                                         nextField.focus();
@@ -874,11 +882,9 @@
             }
         }
 
-        // Initialize
         setTomorrowDate();
         setupEnterNavigation();
 
-        // Event handlers
         document.getElementById('btnAdd').onclick = addToOrder;
         document.getElementById('btnUndo').onclick = undo;
         document.getElementById('btnClear').onclick = clearOrder;
@@ -888,7 +894,6 @@
         document.getElementById('btnSaveEdit').onclick = saveEdit;
         document.getElementById('btnCancelEdit').onclick = closeEditModal;
 
-        // Close modal when clicking outside
         document.getElementById('editModal').onclick = function(e) {
             if (e.target === this) closeEditModal();
         };
